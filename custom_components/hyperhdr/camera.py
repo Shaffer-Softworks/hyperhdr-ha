@@ -63,6 +63,9 @@ _FFMPEG_KILL_RETURN_CODE = -9
 # identical or HyperHDR briefly pauses — async_get_still_stream skips equals.
 _MJPEG_REPEAT_INTERVAL_S = 0.1
 _FRAME_BOUNDARY = b"--frameboundary\r\n"
+# Close the HyperHDR imagestream this long after the last viewer leaves.
+# Snapshot requests (dashboards poll every ~10 s) count as viewers too.
+_IDLE_STOP_S = 30
 
 
 def _h264_ffmpeg_command(binary: str, mjpeg_url: str) -> list[str]:
@@ -228,6 +231,9 @@ class _HyperHDRLedCameraBase(Camera):
         self._last_image: bytes | None = None
         self._stream_task: asyncio.Task | None = None
         self._image_cond = asyncio.Condition()
+        self._viewers = 0
+        self._last_demand = 0.0
+        self._idle_handle: asyncio.TimerHandle | None = None
 
     async def async_added_to_hass(self) -> None:
         """Register removal listener; do not open the stream yet."""
@@ -242,6 +248,9 @@ class _HyperHDRLedCameraBase(Camera):
 
     async def async_will_remove_from_hass(self) -> None:
         """Stop the background streaming task."""
+        if self._idle_handle is not None:
+            self._idle_handle.cancel()
+            self._idle_handle = None
         await self._stop_stream()
         await super().async_will_remove_from_hass()
 
@@ -260,12 +269,61 @@ class _HyperHDRLedCameraBase(Camera):
 
     def _ensure_stream_started(self) -> None:
         """Start the background stream on first consumer demand."""
+        self._last_demand = time.monotonic()
+        self._schedule_idle_stop()
         if self._stream_task and not self._stream_task.done():
             return
         self._stream_task = self.hass.async_create_background_task(
             self._stream_worker(),
             self._stream_task_name,
         )
+
+    @callback
+    def _schedule_idle_stop(self) -> None:
+        """(Re)arm the idle timer that closes the stream when nobody watches."""
+        if self._idle_handle is not None:
+            self._idle_handle.cancel()
+        self._idle_handle = self.hass.loop.call_later(
+            _IDLE_STOP_S, self._idle_check
+        )
+
+    @callback
+    def _idle_check(self) -> None:
+        """Stop the stream if nothing has asked for frames recently."""
+        self._idle_handle = None
+        if self._viewers > 0:
+            return
+        remaining = _IDLE_STOP_S - (time.monotonic() - self._last_demand)
+        if remaining > 0:
+            self._idle_handle = self.hass.loop.call_later(
+                remaining, self._idle_check
+            )
+            return
+        if self._stream_task and not self._stream_task.done():
+            _LOGGER.debug(
+                "%s: no viewers for %ss, stopping imagestream",
+                self.entity_id,
+                _IDLE_STOP_S,
+            )
+            self.hass.async_create_task(self._idle_stop())
+
+    async def _idle_stop(self) -> None:
+        """Close the WebSocket so HyperHDR stops encoding and sending frames."""
+        if self._viewers > 0:
+            return
+        await self._stop_stream()
+        self._last_image = None
+        self.async_write_ha_state()
+
+    async def _track_viewer(self, coro):
+        """Count a long-lived consumer (MJPEG client) while it is connected."""
+        self._viewers += 1
+        try:
+            return await coro
+        finally:
+            self._viewers -= 1
+            self._last_demand = time.monotonic()
+            self._schedule_idle_stop()
 
     async def _wait_for_image(self) -> bytes | None:
         """Wait for new image."""
@@ -286,11 +344,13 @@ class _HyperHDRLedCameraBase(Camera):
     ) -> web.StreamResponse | None:
         """Serve an HTTP MJPEG stream from the camera."""
         self._ensure_stream_started()
-        return await async_get_still_stream(
-            request,
-            self._wait_for_image,
-            DEFAULT_CONTENT_TYPE,
-            0.0,
+        return await self._track_viewer(
+            async_get_still_stream(
+                request,
+                self._wait_for_image,
+                DEFAULT_CONTENT_TYPE,
+                0.0,
+            )
         )
 
 
@@ -299,7 +359,8 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
 
     Uses HyperHDRLedColorsStream from hyperhdr.stream for WebSocket streaming
     with automatic reconnection and token/admin-password authentication.
-    Stream starts lazily on first image/MJPEG request. STREAM/HLS is H.264:
+    Stream starts lazily on first image/MJPEG request and stops again after
+    30s without viewers. STREAM/HLS is H.264:
     ffmpeg transcodes the localhost MJPEG into MPEG-TS, and Home Assistant's
     stream worker remuxes that to ``/api/hls/``.
     """
@@ -378,6 +439,12 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
         return f"http://127.0.0.1:{port}/mjpeg"
 
     async def _handle_local_mjpeg(self, request: web.Request) -> web.StreamResponse:
+        """Serve multipart MJPEG for ffmpeg; counts as a viewer while connected."""
+        return await self._track_viewer(self._handle_local_mjpeg_inner(request))
+
+    async def _handle_local_mjpeg_inner(
+        self, request: web.Request
+    ) -> web.StreamResponse:
         """Serve multipart MJPEG for ffmpeg, repeating the last frame.
 
         ``async_get_still_stream`` skips identical JPEG bytes. Static or briefly
@@ -560,7 +627,7 @@ class HyperHDRLedGradientCamera(_HyperHDRLedCameraBase):
     Uses HyperHDRLedGradientStream from hyperhdr.stream for WebSocket streaming
     with automatic reconnection, token/admin-password authentication, and
     built-in RGB-to-JPEG conversion via Pillow. Stream starts lazily on first
-    image/MJPEG request.
+    image/MJPEG request and stops again after 30s without viewers.
     """
 
     _attr_has_entity_name = True
