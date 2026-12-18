@@ -21,6 +21,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
 )
+from homeassistant.helpers.event import async_call_later
 
 
 from .const import (
@@ -72,6 +73,10 @@ PLATFORMS = [
 # PLATFORMS = [Platform.CAMERA, Platform.LIGHT, Platform.SENSOR, Platform.SWITCH]
 
 _LOGGER = logging.getLogger(__name__)
+
+# Backoff for retrying instance clients that failed to connect (seconds).
+_INSTANCE_RETRY_INITIAL_SECS = 15
+_INSTANCE_RETRY_MAX_SECS = 300
 
 # Unique ID
 # =========
@@ -379,6 +384,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hyperhdr_client.async_client_disconnect()
         raise ConfigEntryNotReady
 
+    # Server info loaded but no instance list? => Not ready (otherwise the entry
+    # would load with no entities and never recover without a manual reload).
+    if hyperhdr_client.instances is None:
+        _LOGGER.warning(
+            "HyperHDR server at %s:%s returned no instance list; will retry setup",
+            host,
+            port,
+        )
+        await hyperhdr_client.async_client_disconnect()
+        raise ConfigEntryNotReady
+
     # We need 1 root client (to manage instances being removed/added) and then 1 client
     # per HyperHDR server instance which is shared for all entities associated with
     # that instance.
@@ -393,6 +409,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     admin_password = entry.data.get(CONF_ADMIN_PASSWORD) or None
 
+    # Serialise instance reconciliation: the instance-update callback and the
+    # retry timer can otherwise both connect a client for the same instance.
+    instances_lock = asyncio.Lock()
+    retry_state: dict[str, Any] = {
+        "cancel": None,
+        "delay": _INSTANCE_RETRY_INITIAL_SECS,
+    }
+
+    @callback
+    def _async_cancel_instance_retry() -> None:
+        if retry_state["cancel"] is not None:
+            retry_state["cancel"]()
+            retry_state["cancel"] = None
+
+    async def _async_retry_instances(_now: Any) -> None:
+        retry_state["cancel"] = None
+        root_client = hass.data.get(DOMAIN, {}).get(entry.entry_id, {}).get(
+            CONF_ROOT_CLIENT
+        )
+        if root_client is None or root_client.instances is None:
+            _async_schedule_instance_retry()
+            return
+        await async_instances_to_clients_raw(root_client.instances)
+
+    @callback
+    def _async_schedule_instance_retry() -> None:
+        if retry_state["cancel"] is not None:
+            return
+        delay = retry_state["delay"]
+        retry_state["delay"] = min(delay * 2, _INSTANCE_RETRY_MAX_SECS)
+        retry_state["cancel"] = async_call_later(hass, delay, _async_retry_instances)
+
     async def async_instances_to_clients(response: dict[str, Any]) -> None:
         """Convert instances to HyperHDR clients."""
         if not response or hyperhdr_const.KEY_DATA not in response:
@@ -401,10 +449,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def async_instances_to_clients_raw(instances: list[dict[str, Any]]) -> None:
         """Convert instances to HyperHDR clients."""
+        async with instances_lock:
+            await _async_instances_to_clients_locked(instances)
+
+    async def _async_instances_to_clients_locked(
+        instances: list[dict[str, Any]],
+    ) -> None:
+        """Convert instances to HyperHDR clients (caller holds the lock)."""
+        if entry.entry_id not in hass.data.get(DOMAIN, {}):
+            # Entry was unloaded while we waited for the lock.
+            return
         device_registry = dr.async_get(hass)
         running_instances: set[int] = set()
         stopped_instances: set[int] = set()
         existing_instances = hass.data[DOMAIN][entry.entry_id][CONF_INSTANCE_CLIENTS]
+        failed_instances: set[int] = set()
         server_id = cast(str, entry.unique_id)
 
         sysinfo = hass.data[DOMAIN][entry.entry_id].get(CONF_SYSINFO, {})
@@ -430,7 +489,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hyperhdr_client = await async_create_connect_hyperhdr_client(
                 host, port, instance=instance_num, token=token
             )
+            if entry.entry_id not in hass.data.get(DOMAIN, {}):
+                # Entry was unloaded while connecting; don't leak the client.
+                if hyperhdr_client:
+                    await hyperhdr_client.async_client_disconnect()
+                return
             if not hyperhdr_client:
+                failed_instances.add(instance_num)
+                _LOGGER.warning(
+                    "Could not connect to HyperHDR instance %s at %s:%s; "
+                    "its entities stay unavailable until a retry succeeds",
+                    instance_num,
+                    host,
+                    port,
+                )
                 continue
             existing_instances[instance_num] = hyperhdr_client
             instance_name = instance.get(hyperhdr_const.KEY_FRIENDLY_NAME, DEFAULT_NAME)
@@ -483,10 +555,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             else:
                 device_registry.async_remove_device(device_entry.id)
 
+        if failed_instances:
+            _async_schedule_instance_retry()
+        else:
+            _async_cancel_instance_retry()
+            retry_state["delay"] = _INSTANCE_RETRY_INITIAL_SECS
+
     hyperhdr_client.set_callbacks(
         {
             f"{hyperhdr_const.KEY_INSTANCE}-{hyperhdr_const.KEY_UPDATE}": async_instances_to_clients,
         }
+    )
+
+    hass.data[DOMAIN][entry.entry_id][CONF_ON_UNLOAD].append(
+        _async_cancel_instance_retry
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
