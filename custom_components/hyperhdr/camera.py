@@ -20,6 +20,7 @@ from aiohttp.client_exceptions import ClientConnectionResetError
 from homeassistant.components.camera import (
     DEFAULT_CONTENT_TYPE,
     Camera,
+    CameraEntityDescription,
     CameraEntityFeature,
     async_get_still_stream,
 )
@@ -305,7 +306,13 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
     """
 
     _attr_has_entity_name = True
-    _attr_name = "LED Colors"
+    # ``name`` is only the fallback until the translation is loaded; without it,
+    # Home Assistant can register the entity_id with a ``_none`` suffix.
+    entity_description = CameraEntityDescription(
+        key="led_colors",
+        translation_key="led_colors",
+        name="LED Colors",
+    )
     _attr_entity_registry_enabled_default = False
     _attr_supported_features = CameraEntityFeature.STREAM
 
@@ -564,7 +571,11 @@ class HyperHDRLedGradientCamera(_HyperHDRLedCameraBase):
     """
 
     _attr_has_entity_name = True
-    _attr_name = "LED Gradient"
+    entity_description = CameraEntityDescription(
+        key="led_gradient",
+        translation_key="led_gradient",
+        name="LED Gradient",
+    )
     _attr_entity_registry_enabled_default = False
 
     def __init__(

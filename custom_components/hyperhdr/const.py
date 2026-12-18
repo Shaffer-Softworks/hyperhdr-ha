@@ -46,8 +46,6 @@ HYPERHDR_MODEL_NAME = f"{HYPERHDR_MANUFACTURER_NAME}"
 HYPERHDR_RELEASES_URL = "https://github.com/Shaffer-Softworks/hyperhdr-ha/releases"
 HYPERHDR_VERSION_WARN_CUTOFF = "22.0.0.0"
 
-NAME_SUFFIX_HYPERHDR_LIGHT = ""
-NAME_SUFFIX_HYPERHDR_PRIORITY_LIGHT = "Priority"
 
 SIGNAL_INSTANCE_ADD = f"{DOMAIN}_instance_add_signal.{{}}"
 SIGNAL_INSTANCE_REMOVE = f"{DOMAIN}_instance_remove_signal.{{}}"
