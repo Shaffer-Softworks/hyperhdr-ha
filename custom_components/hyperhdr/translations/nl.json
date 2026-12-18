@@ -12,7 +12,8 @@
         },
         "error": {
             "cannot_connect": "Kan geen verbinding maken",
-            "invalid_access_token": "Ongeldig toegangstoken"
+            "invalid_access_token": "Ongeldig toegangstoken",
+            "admin_password_too_short": "Het beheerderswachtwoord moet minimaal 8 tekens lang zijn (eis van HyperHDR)"
         },
         "step": {
             "auth": {
@@ -37,7 +38,8 @@
                 "data": {
                     "host": "Host",
                     "port": "Poort",
-                    "port_ws": "WebSocket-poort (voor LED-streaming)"
+                    "port_ws": "WebSocket-poort (voor LED-streaming)",
+                    "admin_password": "Beheerderswachtwoord (optioneel, voor streamauthenticatie en smoothing-instellingen)"
                 }
             }
         }
@@ -50,14 +52,18 @@
                     "priority": "HyperHDR prioriteit te gebruiken voor kleuren en effecten",
                     "port_ws": "WebSocket-poort (voor LED-streaming)",
                     "host": "Host",
-                    "port": "Poort"
+                    "port": "Poort",
+                    "clear_priority_on_turn_off": "Prioriteit wissen wanneer het hoofdlicht uitgaat",
+                    "keep_realtime_on_turn_off": "WLED in realtime-modus houden wanneer uit (zwart bij inactiviteit)",
+                    "admin_password": "Beheerderswachtwoord (voor ledstreams en smoothing-instellingen)"
                 }
             }
         },
         "error": {
             "cannot_connect": "Kan geen verbinding maken",
             "no_id": "De HyperHDR Ambilight instantie heeft zijn id niet gerapporteerd",
-            "wrong_device": "Dit adres is een andere HyperHDR-server. Verwijder dit item en voeg de nieuwe server apart toe."
+            "wrong_device": "Dit adres is een andere HyperHDR-server. Verwijder dit item en voeg de nieuwe server apart toe.",
+            "admin_password_too_short": "Het beheerderswachtwoord moet minimaal 8 tekens lang zijn (eis van HyperHDR)"
         }
     },
     "entity": {
@@ -66,7 +72,7 @@
                 "name": "Alles"
             },
             "smoothing": {
-                "name": "Smoothing"
+                "name": "Smoothing (vloeiende overgangen)"
             },
             "blackbar_detection": {
                 "name": "Zwartebalkdetectie"
@@ -88,6 +94,12 @@
             },
             "hdr_tone_mapping": {
                 "name": "HDR-tonemapping"
+            },
+            "smoothing_anti_flicker": {
+                "name": "Antiflikkerfilter"
+            },
+            "smoothing_continuous_output": {
+                "name": "Continue uitvoer"
             }
         },
         "number": {
@@ -102,19 +114,70 @@
             },
             "hdr_tone_mapping": {
                 "name": "HDR-tonemapping"
+            },
+            "smoothing_factor": {
+                "name": "Smoothing-factor"
+            },
+            "smoothing_stiffness": {
+                "name": "Smoothing-stijfheid"
+            },
+            "smoothing_damping": {
+                "name": "Smoothing-demping"
+            },
+            "smoothing_y_limit": {
+                "name": "Smoothing-Y-limiet"
             }
         },
         "select": {
             "smoothing_type": {
                 "name": "Smoothing-type"
+            },
+            "hdr_tone_mapping": {
+                "name": "HDR-tonemappingmodus"
             }
         },
         "sensor": {
             "visible_priority": {
-                "name": "Visible Priority"
+                "name": "Zichtbare prioriteit"
             },
             "average_color": {
                 "name": "Gemiddelde kleur"
+            },
+            "build": {
+                "name": "Build"
+            },
+            "version": {
+                "name": "Versie"
+            },
+            "cpu_hardware": {
+                "name": "CPU-hardware"
+            },
+            "cpu_model_name": {
+                "name": "CPU-modelnaam"
+            },
+            "cpu_model_type": {
+                "name": "CPU-modeltype"
+            },
+            "cpu_revision": {
+                "name": "CPU-revisie"
+            },
+            "kernel_type": {
+                "name": "Kerneltype"
+            },
+            "hostname": {
+                "name": "Hostnaam"
+            },
+            "platform": {
+                "name": "Platform"
+            },
+            "architecture": {
+                "name": "Architectuur"
+            },
+            "operating_system": {
+                "name": "Besturingssysteem"
+            },
+            "kernel_version": {
+                "name": "Kernelversie"
             }
         },
         "light": {
@@ -123,6 +186,11 @@
             },
             "hyperhdr_priority_light": {
                 "name": "Prioriteitslicht"
+            }
+        },
+        "button": {
+            "clear_priority": {
+                "name": "Prioriteit wissen"
             }
         }
     }
