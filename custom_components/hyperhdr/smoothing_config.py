@@ -32,29 +32,37 @@ async def async_ensure_config_auth(
 ) -> bool:
     """Ensure the client can call config get/set.
 
-    Tries getconfig first. If authorization is required and an admin password
-    is configured, logs in with that password and retries.
+    When an admin password is configured, log in with it before calling
+    getconfig. Probing getconfig first makes HyperHDR answer "No
+    Authorization", which the client library logs as a WARNING even though
+    the login that follows succeeds (#129). Without a password, getconfig is
+    tried as-is (works when HyperHDR does not require admin auth).
     """
-    response = await hyperhdr_client.async_get_config()
-    if client.ResponseOK(response):
-        return True
+    if admin_password:
+        login_resp = await hyperhdr_client.async_login(password=admin_password)
+        if not client.LoginResponseOK(login_resp):
+            # The password may be wrong but unnecessary (admin auth disabled on
+            # the server), so still try getconfig before giving up.
+            response = await hyperhdr_client.async_get_config()
+            if client.ResponseOK(response):
+                _LOGGER.debug(
+                    "HyperHDR admin password login failed, but config is "
+                    "readable without it"
+                )
+                return True
+            _LOGGER.warning(
+                "HyperHDR admin password login failed; smoothing config controls "
+                "will be unavailable"
+            )
+            return False
 
-    error = (response or {}).get("error") if isinstance(response, dict) else None
-    needs_auth = isinstance(error, str) and "authorization" in error.lower()
-    if not needs_auth or not admin_password:
-        _LOGGER.debug(
-            "HyperHDR config getconfig failed (auth_needed=%s, password_set=%s): %s",
-            needs_auth,
-            bool(admin_password),
-            error,
-        )
-        return False
+        response = await hyperhdr_client.async_get_config()
+        if client.ResponseOK(response):
+            return True
 
-    login_resp = await hyperhdr_client.async_login(password=admin_password)
-    if not client.LoginResponseOK(login_resp):
         _LOGGER.warning(
-            "HyperHDR admin password login failed; smoothing config controls "
-            "will be unavailable"
+            "HyperHDR config getconfig failed after admin login: %s",
+            (response or {}).get("error") if isinstance(response, dict) else None,
         )
         return False
 
@@ -62,8 +70,8 @@ async def async_ensure_config_auth(
     if client.ResponseOK(response):
         return True
 
-    _LOGGER.warning(
-        "HyperHDR config getconfig still failed after admin login: %s",
+    _LOGGER.debug(
+        "HyperHDR config getconfig failed and no admin password is set: %s",
         (response or {}).get("error") if isinstance(response, dict) else None,
     )
     return False
