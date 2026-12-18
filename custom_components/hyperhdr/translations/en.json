@@ -189,6 +189,14 @@
             "hyperhdr_priority_light": {
                 "name": "Priority Light"
             }
+        },
+        "camera": {
+            "led_colors": {
+                "name": "LED Colors"
+            },
+            "led_gradient": {
+                "name": "LED Gradient"
+            }
         }
     }
 }

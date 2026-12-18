@@ -15,6 +15,7 @@ from homeassistant.components.light import (
     ATTR_HS_COLOR,
     ColorMode,
     LightEntity,
+    LightEntityDescription,
     LightEntityFeature,
 )
 from homeassistant.config_entries import ConfigEntry
@@ -45,8 +46,6 @@ from .const import (
     DOMAIN,
     HYPERHDR_MANUFACTURER_NAME,
     HYPERHDR_MODEL_NAME,
-    NAME_SUFFIX_HYPERHDR_LIGHT,
-    NAME_SUFFIX_HYPERHDR_PRIORITY_LIGHT,
     SIGNAL_ENTITY_REMOVE,
     TYPE_HYPERHDR_LIGHT,
     TYPE_HYPERHDR_PRIORITY_LIGHT,
@@ -134,6 +133,7 @@ async def async_setup_entry(
 class HyperHDRBaseLight(LightEntity):
     """A HyperHDR light base class."""
 
+    _attr_has_entity_name = True
     _attr_color_mode = ColorMode.HS
     _attr_supported_color_modes = {ColorMode.HS}
     _attr_supported_features = LightEntityFeature.EFFECT
@@ -148,7 +148,6 @@ class HyperHDRBaseLight(LightEntity):
     ) -> None:
         """Initialize the light."""
         self._unique_id = self._compute_unique_id(server_id, instance_num)
-        self._name = self._compute_name(instance_name)
         self._device_id = get_hyperhdr_device_id(server_id, instance_num)
         self._instance_name = instance_name
         self._options = options
@@ -185,10 +184,6 @@ class HyperHDRBaseLight(LightEntity):
         """Compute a unique id for this instance."""
         raise NotImplementedError
 
-    def _compute_name(self, instance_name: str) -> str:
-        """Compute the name of the light."""
-        raise NotImplementedError
-
     @property
     def entity_registry_enabled_default(self) -> bool:
         """Whether or not the entity is enabled by default."""
@@ -198,11 +193,6 @@ class HyperHDRBaseLight(LightEntity):
     def should_poll(self) -> bool:
         """Return whether or not this entity should be polled."""
         return False
-
-    @property
-    def name(self) -> str:
-        """Return the name of the light."""
-        return self._name
 
     @property
     def brightness(self) -> int:
@@ -607,13 +597,12 @@ class HyperHDRLight(HyperHDRBaseLight):
     shown state rather than exclusively the HA priority.
     """
 
+    # The main light takes the device (HyperHDR instance) name.
+    _attr_name = None
+
     def _compute_unique_id(self, server_id: str, instance_num: int) -> str:
         """Compute a unique id for this instance."""
         return get_hyperhdr_unique_id(server_id, instance_num, TYPE_HYPERHDR_LIGHT)
-
-    def _compute_name(self, instance_name: str) -> str:
-        """Compute the name of the light."""
-        return f"{instance_name} {NAME_SUFFIX_HYPERHDR_LIGHT}".strip()
 
     @property
     def is_on(self) -> bool:
@@ -691,15 +680,19 @@ class HyperHDRLight(HyperHDRBaseLight):
 class HyperHDRPriorityLight(HyperHDRBaseLight):
     """A HyperHDR light that only acts on a single HyperHDR priority."""
 
+    # ``name`` is only the fallback until the translation is loaded; without it,
+    # Home Assistant can register the entity_id with a ``_none`` suffix.
+    entity_description = LightEntityDescription(
+        key="priority_light",
+        translation_key="hyperhdr_priority_light",
+        name="Priority Light",
+    )
+
     def _compute_unique_id(self, server_id: str, instance_num: int) -> str:
         """Compute a unique id for this instance."""
         return get_hyperhdr_unique_id(
             server_id, instance_num, TYPE_HYPERHDR_PRIORITY_LIGHT
         )
-
-    def _compute_name(self, instance_name: str) -> str:
-        """Compute the name of the light."""
-        return f"{instance_name} {NAME_SUFFIX_HYPERHDR_PRIORITY_LIGHT}".strip()
 
     @property
     def entity_registry_enabled_default(self) -> bool:
