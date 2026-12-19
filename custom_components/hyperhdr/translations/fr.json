@@ -12,7 +12,8 @@
         },
         "error": {
             "cannot_connect": "Echec de la connexion ",
-            "invalid_access_token": "jeton d'accès Invalide"
+            "invalid_access_token": "jeton d'accès Invalide",
+            "admin_password_too_short": "Le mot de passe administrateur doit contenir au moins 8 caractères (exigence de HyperHDR)"
         },
         "step": {
             "auth": {
@@ -37,7 +38,8 @@
                 "data": {
                     "host": "Hôte",
                     "port": "Port",
-                    "port_ws": "Port WebSocket (pour le streaming LED)"
+                    "port_ws": "Port WebSocket (pour le streaming LED)",
+                    "admin_password": "Mot de passe administrateur (facultatif, pour l'authentification du flux et la configuration du lissage)"
                 }
             }
         }
@@ -48,7 +50,10 @@
                 "data": {
                     "effect_show_list": "Effets HyperHDR à montrer",
                     "priority": "Priorité HyperHDR à utiliser pour les couleurs et les effets",
+                    "clear_priority_on_turn_off": "Effacer la priorité à l'extinction de la lumière principale",
+                    "keep_realtime_on_turn_off": "Garder WLED en mode temps réel à l'extinction (noir au repos)",
                     "port_ws": "Port WebSocket (pour le streaming LED)",
+                    "admin_password": "Mot de passe administrateur (pour les flux LED et la configuration du lissage)",
                     "host": "Hôte",
                     "port": "Port"
                 }
@@ -57,7 +62,8 @@
         "error": {
             "cannot_connect": "Echec de la connexion ",
             "no_id": "L'instance HyperHDR Ambilight n'a pas signalé son identifiant",
-            "wrong_device": "Cette adresse correspond à un autre serveur HyperHDR. Supprimez cette entrée et ajoutez le nouveau serveur séparément."
+            "wrong_device": "Cette adresse correspond à un autre serveur HyperHDR. Supprimez cette entrée et ajoutez le nouveau serveur séparément.",
+            "admin_password_too_short": "Le mot de passe administrateur doit contenir au moins 8 caractères (exigence de HyperHDR)"
         }
     },
     "entity": {
@@ -88,6 +94,12 @@
             },
             "hdr_tone_mapping": {
                 "name": "Mappage de ton HDR"
+            },
+            "smoothing_anti_flicker": {
+                "name": "Filtre anti-scintillement"
+            },
+            "smoothing_continuous_output": {
+                "name": "Sortie continue"
             }
         },
         "number": {
@@ -100,11 +112,26 @@
             "smoothing_update_freq": {
                 "name": "Fréquence de mise à jour du lissage"
             },
+            "smoothing_factor": {
+                "name": "Facteur de lissage"
+            },
+            "smoothing_stiffness": {
+                "name": "Rigidité du lissage"
+            },
+            "smoothing_damping": {
+                "name": "Amortissement du lissage"
+            },
+            "smoothing_y_limit": {
+                "name": "Limite Y du lissage"
+            },
             "hdr_tone_mapping": {
                 "name": "Mappage de ton HDR"
             }
         },
         "select": {
+            "hdr_tone_mapping": {
+                "name": "Mode de mappage de ton HDR"
+            },
             "smoothing_type": {
                 "name": "Type de lissage"
             }
@@ -115,6 +142,47 @@
             },
             "average_color": {
                 "name": "Couleur moyenne"
+            },
+            "build": {
+                "name": "Build"
+            },
+            "version": {
+                "name": "Version"
+            },
+            "cpu_hardware": {
+                "name": "Matériel du processeur"
+            },
+            "cpu_model_name": {
+                "name": "Nom du modèle du processeur"
+            },
+            "cpu_model_type": {
+                "name": "Type de modèle du processeur"
+            },
+            "cpu_revision": {
+                "name": "Révision du processeur"
+            },
+            "kernel_type": {
+                "name": "Type de noyau"
+            },
+            "hostname": {
+                "name": "Nom d'hôte"
+            },
+            "platform": {
+                "name": "Plateforme"
+            },
+            "architecture": {
+                "name": "Architecture"
+            },
+            "operating_system": {
+                "name": "Système d'exploitation"
+            },
+            "kernel_version": {
+                "name": "Version du noyau"
+            }
+        },
+        "button": {
+            "clear_priority": {
+                "name": "Effacer la priorité"
             }
         },
         "light": {
@@ -123,6 +191,14 @@
             },
             "hyperhdr_priority_light": {
                 "name": "Lumière prioritaire"
+            }
+        },
+        "camera": {
+            "led_colors": {
+                "name": "Couleurs des LED"
+            },
+            "led_gradient": {
+                "name": "Dégradé des LED"
             }
         }
     }
