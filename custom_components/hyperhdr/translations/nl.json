@@ -192,6 +192,14 @@
             "clear_priority": {
                 "name": "Prioriteit wissen"
             }
+        },
+        "camera": {
+            "led_colors": {
+                "name": "Ledkleuren"
+            },
+            "led_gradient": {
+                "name": "Ledverloop"
+            }
         }
     }
 }
