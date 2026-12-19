@@ -1,0 +1,202 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Zerbitzua dagoeneko konfiguratuta dago",
+      "already_in_progress": "Konfigurazio-fluxua dagoeneko abian dago",
+      "auth_new_token_not_granted_error": "Sortu berri den tokena ez da onartu HyperHDR interfazean",
+      "auth_new_token_not_work_error": "Ezin izan da autentifikatu sortu berri den tokenarekin",
+      "auth_required_error": "Ezin izan da zehaztu baimena behar den",
+      "cannot_connect": "Ezin izan da konektatu",
+      "no_id": "HyperHDR Ambilight instantziak ez du bere IDa jakinarazi",
+      "reauth_successful": "Berriro autentifikatu da"
+    },
+    "error": {
+      "cannot_connect": "Ezin izan da konektatu",
+      "invalid_access_token": "Sarbide-token baliogabea",
+      "admin_password_too_short": "Administratzailearen pasahitzak gutxienez 8 karaktere izan behar ditu (HyperHDR-ren eskakizuna)"
+    },
+    "step": {
+      "auth": {
+        "data": {
+          "create_token": "Sortu token berria automatikoki",
+          "token": "Edo eman lehendik dagoen token bat"
+        },
+        "description": "Konfiguratu zure HyperHDR Ambilight zerbitzarirako baimena"
+      },
+      "confirm": {
+        "description": "HyperHDR Ambilight hau Home Assistant-era gehitu nahi duzu?\n\n**Ostalaria:** {host}\n**Ataka:** {port}\n**IDa**: {id}",
+        "title": "Berretsi HyperHDR Ambilight zerbitzua gehitzea"
+      },
+      "create_token": {
+        "description": "Aukeratu behean **Bidali** autentifikazio-token berri bat eskatzeko. HyperHDR interfazera birbideratuko zaitugu eskaera onartzeko. Egiaztatu erakutsitako IDa \"{auth_id}\" dela",
+        "title": "Sortu autentifikazio-token berria automatikoki"
+      },
+      "create_token_external": {
+        "title": "Onartu token berria HyperHDR interfazean"
+      },
+      "user": {
+        "data": {
+          "host": "Ostalaria",
+          "port": "JSON APIaren ataka",
+          "port_ws": "WebSocket ataka (LED transmisiorako)",
+          "admin_password": "Administratzailearen pasahitza (aukerakoa, transmisioaren autentifikaziorako eta leuntzearen konfiguraziorako)"
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "cannot_connect": "Ezin izan da konektatu",
+      "no_id": "HyperHDR Ambilight instantziak ez du bere IDa jakinarazi",
+      "wrong_device": "Helbide hau beste HyperHDR zerbitzari bat da. Kendu sarrera hau eta gehitu berria horren ordez.",
+      "admin_password_too_short": "Administratzailearen pasahitzak gutxienez 8 karaktere izan behar ditu (HyperHDR-ren eskakizuna)"
+    },
+    "step": {
+      "init": {
+        "data": {
+          "effect_show_list": "Erakutsi beharreko HyperHDR efektuak",
+          "host": "Ostalaria",
+          "port": "JSON APIaren ataka",
+          "priority": "Koloreetarako eta efektuetarako erabili beharreko HyperHDR lehentasuna",
+          "clear_priority_on_turn_off": "Garbitu lehentasuna argi nagusia itzaltzean",
+          "keep_realtime_on_turn_off": "Mantendu WLED denbora errealeko moduan itzalita dagoenean (beltz inaktiboa)",
+          "port_ws": "WebSocket ataka (LED transmisiorako)",
+          "admin_password": "Administratzailearen pasahitza (LED transmisioetarako eta leuntzearen konfiguraziorako)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "all": {
+        "name": "Guztiak"
+      },
+      "smoothing": {
+        "name": "Leuntzea"
+      },
+      "blackbar_detection": {
+        "name": "Barra beltzen detekzioa"
+      },
+      "forwarder": {
+        "name": "Birbidaltzailea"
+      },
+      "boblight_server": {
+        "name": "Boblight zerbitzaria"
+      },
+      "platform_capture": {
+        "name": "Plataformaren kaptura"
+      },
+      "led_device": {
+        "name": "LED gailua"
+      },
+      "usb_capture": {
+        "name": "USB kaptura"
+      },
+      "hdr_tone_mapping": {
+        "name": "HDR tonu-mapaketa"
+      },
+      "smoothing_anti_flicker": {
+        "name": "Dir-diraren aurkako iragazkia"
+      },
+      "smoothing_continuous_output": {
+        "name": "Irteera jarraitua"
+      }
+    },
+    "number": {
+      "smoothing_time": {
+        "name": "Leuntze-denbora"
+      },
+      "smoothing_update_freq": {
+        "name": "Leuntzearen eguneratze-maiztasuna"
+      },
+      "smoothing_factor": {
+        "name": "Leuntze-faktorea"
+      },
+      "smoothing_stiffness": {
+        "name": "Leuntzearen zurruntasuna"
+      },
+      "smoothing_damping": {
+        "name": "Leuntzearen indargetzea"
+      },
+      "smoothing_y_limit": {
+        "name": "Leuntzearen Y muga"
+      },
+      "hdr_tone_mapping": {
+        "name": "HDR tonu-mapaketa"
+      }
+    },
+    "select": {
+      "hdr_tone_mapping": {
+        "name": "HDR tonu-mapaketaren modua"
+      },
+      "smoothing_type": {
+        "name": "Leuntze mota"
+      }
+    },
+    "sensor": {
+      "visible_priority": {
+        "name": "Lehentasun ikusgaia"
+      },
+      "average_color": {
+        "name": "Batez besteko kolorea"
+      },
+      "build": {
+        "name": "Konpilazioa"
+      },
+      "version": {
+        "name": "Bertsioa"
+      },
+      "cpu_hardware": {
+        "name": "CPU hardwarea"
+      },
+      "cpu_model_name": {
+        "name": "CPUaren modeloaren izena"
+      },
+      "cpu_model_type": {
+        "name": "CPUaren modelo mota"
+      },
+      "cpu_revision": {
+        "name": "CPUaren berrikuspena"
+      },
+      "kernel_type": {
+        "name": "Kernel mota"
+      },
+      "hostname": {
+        "name": "Ostalari-izena"
+      },
+      "platform": {
+        "name": "Plataforma"
+      },
+      "architecture": {
+        "name": "Arkitektura"
+      },
+      "operating_system": {
+        "name": "Sistema eragilea"
+      },
+      "kernel_version": {
+        "name": "Kernelaren bertsioa"
+      }
+    },
+    "button": {
+      "clear_priority": {
+        "name": "Garbitu lehentasuna"
+      }
+    },
+    "light": {
+      "hyperhdr_light": {
+        "name": "Argia"
+      },
+      "hyperhdr_priority_light": {
+        "name": "Lehentasun-argia"
+      }
+    },
+    "camera": {
+      "led_colors": {
+        "name": "LEDen koloreak"
+      },
+      "led_gradient": {
+        "name": "LEDen gradientea"
+      }
+    }
+  }
+}
