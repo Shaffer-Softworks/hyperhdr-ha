@@ -1,0 +1,55 @@
+diff --git a/custom_components/hyperhdr/smoothing_config.py b/custom_components/hyperhdr/smoothing_config.py
+index da4e6be..3ec3b36 100644
+--- a/custom_components/hyperhdr/smoothing_config.py
++++ b/custom_components/hyperhdr/smoothing_config.py
+@@ -10,6 +10,7 @@ from hyperhdr import client
+ from homeassistant.core import HomeAssistant
+ from homeassistant.helpers.dispatcher import async_dispatcher_send
+ 
++from .config_write import async_write_config_section, full_instance_config
+ from .const import (
+     CONF_INSTANCE_CLIENTS,
+     CONF_SMOOTHING_CONFIGS,
+@@ -90,6 +91,33 @@ async def async_load_smoothing_config(
+     return await hyperhdr_client.async_get_smoothing_config()
+ 
+ 
++async def _async_write_smoothing_fields(
++    hyperhdr_client: client.HyperHDRClient, **fields: Any
++) -> dict[str, Any] | None:
++    """Merge ``fields`` into smoothing and save the full instance config.
++
++    hyperhdr-py 0.2.3's ``async_update_smoothing_config`` sends only the
++    smoothing section, which makes HyperHDR reset every other section to its
++    defaults (#137), so the write is done here with the full config.
++    """
++    current = full_instance_config(await hyperhdr_client.async_get_config())
++    smoothing = current.get("smoothing") if current else None
++    if not isinstance(smoothing, dict):
++        return None
++    merged = {**smoothing, **fields}
++    if (
++        await async_write_config_section(
++            hyperhdr_client, "smoothing", merged, current_config=current
++        )
++        is None
++    ):
++        return None
++    # Re-read so server-side normalization is reflected; this also refreshes
++    # the client's cached smoothing object.
++    refreshed = await hyperhdr_client.async_get_smoothing_config()
++    return refreshed if refreshed is not None else merged
++
++
+ async def async_patch_smoothing_config(
+     hass: HomeAssistant,
+     entry_id: str,
+@@ -102,7 +130,7 @@ async def async_patch_smoothing_config(
+     hyperhdr_client: client.HyperHDRClient = entry_data[CONF_INSTANCE_CLIENTS][
+         instance_num
+     ]
+-    updated = await hyperhdr_client.async_update_smoothing_config(**fields)
++    updated = await _async_write_smoothing_fields(hyperhdr_client, **fields)
+     if updated is None:
+         _LOGGER.warning(
+             "Failed to update HyperHDR smoothing config fields %s",

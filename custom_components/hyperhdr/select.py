@@ -37,6 +37,7 @@ from .const import (
     TYPE_HYPERHDR_SELECT_HDR_TONE_MAPPING,
     TYPE_HYPERHDR_SELECT_SMOOTHING_TYPE,
 )
+from .config_write import async_write_config_section, full_instance_config
 from .smoothing_config import (
     async_ensure_config_auth,
     async_patch_smoothing_config,
@@ -312,23 +313,26 @@ class HyperHDRHdrToneMappingSelect(HyperHDRSelect):
                 "Cannot change HyperHDR automatic tone mapping; config auth failed"
             )
             return False
-        if self._auto_config is None:
-            await self._async_refresh_auto_config()
-        if self._auto_config is None:
+        # setconfig replaces the whole instance config, so read the current
+        # config fresh and write it all back with only this section changed
+        # (#137). A fragment would reset the LED device and layout.
+        current = full_instance_config(await self._client.async_get_config())
+        atm = current.get(KEY_AUTOMATIC_TONE_MAPPING) if current else None
+        if not isinstance(atm, dict):
             _LOGGER.warning(
                 "Cannot change HyperHDR automatic tone mapping; config unavailable"
             )
             return False
-        payload = {**self._auto_config, KEY_ENABLE: enable}
-        response = await self._client.async_set_config(
-            config={KEY_AUTOMATIC_TONE_MAPPING: payload}
-        )
-        if not client.ResponseOK(response):
-            _LOGGER.warning(
-                "Failed to set HyperHDR automaticToneMapping.enable=%s: %s",
-                enable,
-                (response or {}).get("error") if isinstance(response, dict) else None,
+        payload = {**atm, KEY_ENABLE: enable}
+        if (
+            await async_write_config_section(
+                self._client,
+                KEY_AUTOMATIC_TONE_MAPPING,
+                payload,
+                current_config=current,
             )
+            is None
+        ):
             return False
         self._auto_config = payload
         self._auto_enabled = enable

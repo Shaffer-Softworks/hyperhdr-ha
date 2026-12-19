@@ -29,6 +29,23 @@ HyperHDR instances are automatically discovered via **SSDP**. When found, a noti
 <!-- {% endif %} -->
 
 <!-- {% if installed %} -->
+# Integration v1.3.4
+
+Startup reliability and quieter logs:
+
+- **Startup connect retry:** an instance that fails to connect while Home Assistant is starting is retried with backoff (15 s, doubling up to 5 min) instead of being skipped, so the entry no longer loads with zero entities ([#132](https://github.com/Shaffer-Softworks/hyperhdr-ha/issues/132), [#135](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/135))
+- **No `No Authorization` warning at startup:** with an Admin Password set, the integration logs in before reading the HyperHDR config ([#129](https://github.com/Shaffer-Softworks/hyperhdr-ha/issues/129), [#136](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/136))
+- **Translatable entity names** for the LED Colors / LED Gradient cameras and the priority light; existing entity IDs are unchanged ([#134](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/134))
+- **Dutch** translation completed ([#130](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/130))
+
+# Integration v1.3.3
+
+LED Colors HLS stall fix:
+
+- **Frame repeat:** the localhost MJPEG feed repeats the last JPEG so static or paused LEDs no longer stop live view after ~30 seconds ([#126](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/126))
+- Wallclock timestamps and constant-framerate H.264 keep remux healthy when frames repeat
+- Classic MJPEG camera cards are unchanged
+
 # Integration v1.3.2
 
 LED Colors live view now plays in browsers and the Home Assistant app:
