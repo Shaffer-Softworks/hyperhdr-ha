@@ -16,7 +16,7 @@
     "hyperhdr"
   ],
   "requirements": [
-    "hyperhdr-py-sickkick==0.2.3"
+    "hyperhdr-py-sickkick==0.2.4"
   ],
   "ssdp": [
     {
