@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 import functools
 import logging
 import shutil
@@ -34,6 +35,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 
 from . import (
     get_hyperhdr_device_id,
@@ -64,6 +66,12 @@ _FFMPEG_KILL_RETURN_CODE = -9
 # identical or HyperHDR briefly pauses — async_get_still_stream skips equals.
 _MJPEG_REPEAT_INTERVAL_S = 0.1
 _FRAME_BOUNDARY = b"--frameboundary\r\n"
+# Close the LED Colors imagestream this long after the last viewer leaves.
+# Snapshot requests count as demand, so a dashboard polling the entity picture
+# (every ~10 s) keeps it open while it is on screen.
+_IDLE_STOP_S = 30
+# How long a snapshot waits for a fresh frame after (re)starting the stream.
+_SNAPSHOT_WAIT_S = 3
 
 
 def _h264_ffmpeg_command(binary: str, mjpeg_url: str) -> list[str]:
@@ -300,7 +308,9 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
 
     Uses HyperHDRLedColorsStream from hyperhdr.stream for WebSocket streaming
     with automatic reconnection and token/admin-password authentication.
-    Stream starts lazily on first image/MJPEG request. STREAM/HLS is H.264:
+    Stream starts lazily on first image/MJPEG request and is closed again
+    after ``_IDLE_STOP_S`` without viewers, so HyperHDR stops JPEG-encoding
+    every captured frame when nobody is watching. STREAM/HLS is H.264:
     ffmpeg transcodes the localhost MJPEG into MPEG-TS, and Home Assistant's
     stream worker remuxes that to ``/api/hls/``.
     """
@@ -355,6 +365,128 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
         self._h264_runner: web.AppRunner | None = None
         self._h264_site: web.BaseSite | None = None
         self._h264_port: int | None = None
+        # Idle stop: open MJPEG connections (HA clients and ffmpeg for HLS),
+        # the time of the last request of any kind, and the pending timer.
+        self._viewers = 0
+        self._last_demand = 0.0
+        self._cancel_idle_stop: Callable[[], None] | None = None
+        self._stopping = False
+        self._removing = False
+
+    def _stream_running(self) -> bool:
+        """Return True while the imagestream worker is up and not stopping."""
+        return (
+            not self._stopping
+            and self._stream_task is not None
+            and not self._stream_task.done()
+        )
+
+    def _ensure_stream_started(self) -> None:
+        """Start the stream on demand and note the demand for the idle timer."""
+        self._last_demand = time.monotonic()
+        self._async_schedule_idle_stop(_IDLE_STOP_S)
+        if self._stopping:
+            # _async_idle_stop restarts the stream once the stop has finished.
+            return
+        super()._ensure_stream_started()
+
+    def _has_recent_demand(self) -> bool:
+        """Return True if a viewer is connected or a request came in lately."""
+        return self._viewers > 0 or time.monotonic() - self._last_demand < _IDLE_STOP_S
+
+    @callback
+    def _async_schedule_idle_stop(self, delay: float) -> None:
+        """Schedule the idle check unless one is already pending."""
+        if self._cancel_idle_stop is None and not self._removing:
+            self._cancel_idle_stop = async_call_later(
+                self.hass, delay, self._async_idle_timeout
+            )
+
+    @callback
+    def _async_cancel_idle_stop(self) -> None:
+        """Cancel the pending idle check."""
+        if self._cancel_idle_stop is not None:
+            self._cancel_idle_stop()
+            self._cancel_idle_stop = None
+
+    @callback
+    def _async_idle_timeout(self, _now: Any) -> None:
+        """Stop the stream if nothing has wanted frames for ``_IDLE_STOP_S``."""
+        self._cancel_idle_stop = None
+        if not self._stream_running() or self._viewers > 0:
+            # Re-armed when the last viewer disconnects.
+            return
+        idle_for = time.monotonic() - self._last_demand
+        if idle_for < _IDLE_STOP_S:
+            self._async_schedule_idle_stop(_IDLE_STOP_S - idle_for)
+            return
+        self.hass.async_create_background_task(
+            self._async_idle_stop(), f"{self._stream_task_name}_idle_stop"
+        )
+
+    async def _async_idle_stop(self) -> None:
+        """Close the WebSocket so HyperHDR stops sending imagestream frames."""
+        if self._stopping or self._removing or self._has_recent_demand():
+            return
+        _LOGGER.debug(
+            "%s: no viewers for %ss, closing the imagestream",
+            self.entity_id,
+            _IDLE_STOP_S,
+        )
+        self._stopping = True
+        try:
+            await self._stop_stream()
+        finally:
+            self._stopping = False
+        if self._removing:
+            return
+        if self._has_recent_demand():
+            # A viewer or snapshot arrived while the stop was in progress and
+            # skipped the start; bring the stream back for it.
+            self._ensure_stream_started()
+            return
+        # Keep _last_image so snapshots still have a picture while idle.
+        self.async_write_ha_state()
+
+    async def _async_track_viewer(
+        self, coro: Awaitable[web.StreamResponse | None]
+    ) -> web.StreamResponse | None:
+        """Count a long-lived MJPEG consumer for as long as it is connected."""
+        self._viewers += 1
+        try:
+            return await coro
+        finally:
+            self._viewers -= 1
+            self._last_demand = time.monotonic()
+            self._async_schedule_idle_stop(_IDLE_STOP_S)
+
+    async def async_camera_image(
+        self, width: int | None = None, height: int | None = None
+    ) -> bytes | None:
+        """Return the latest image.
+
+        If the stream was idle, start it and wait briefly for a fresh frame,
+        falling back to the last frame we had (if any).
+        """
+        running = self._stream_running()
+        self._ensure_stream_started()
+        if running and self._last_image is not None:
+            return self._last_image
+        try:
+            async with asyncio.timeout(_SNAPSHOT_WAIT_S):
+                async with self._image_cond:
+                    await self._image_cond.wait()
+        except TimeoutError:
+            pass
+        return self._last_image
+
+    async def handle_async_mjpeg_stream(
+        self, request: web.Request
+    ) -> web.StreamResponse | None:
+        """Serve an HTTP MJPEG stream; counts as a viewer while connected."""
+        return await self._async_track_viewer(
+            super().handle_async_mjpeg_stream(request)
+        )
 
     async def _ensure_local_mjpeg_server(self) -> str:
         """Start a loopback multipart MJPEG server for FFmpeg if needed."""
@@ -385,6 +517,16 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
         return f"http://127.0.0.1:{port}/mjpeg"
 
     async def _handle_local_mjpeg(self, request: web.Request) -> web.StreamResponse:
+        """Serve multipart MJPEG for ffmpeg; counts as a viewer while connected.
+
+        Home Assistant keeps an HLS stream (and so ffmpeg) running for its own
+        idle timeout (30 s) after the last HLS client leaves, and for good with
+        "Preload stream" on, so the idle stop follows that rather than the
+        player.
+        """
+        return await self._async_track_viewer(self._serve_local_mjpeg(request))
+
+    async def _serve_local_mjpeg(self, request: web.Request) -> web.StreamResponse:
         """Serve multipart MJPEG for ffmpeg, repeating the last frame.
 
         ``async_get_still_stream`` skips identical JPEG bytes. Static or briefly
@@ -545,6 +687,8 @@ class HyperHDRLedCamera(_HyperHDRLedCameraBase):
 
     async def async_will_remove_from_hass(self) -> None:
         """Stop WebSocket stream and the loopback MJPEG and H.264 servers."""
+        self._removing = True
+        self._async_cancel_idle_stop()
         await self._stop_h264_server()
         await super().async_will_remove_from_hass()
         await self._stop_local_mjpeg_server()
