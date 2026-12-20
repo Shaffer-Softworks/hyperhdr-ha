@@ -29,6 +29,14 @@ HyperHDR instances are automatically discovered via **SSDP**. When found, a noti
 <!-- {% endif %} -->
 
 <!-- {% if installed %} -->
+# Integration v1.4.5
+
+LED Colors camera stops streaming when idle, plus more translations:
+
+- **LED Colors idle stop:** the imagestream now closes about 30 seconds after the last viewer or snapshot and restarts on the next request, so HyperHDR no longer encodes and sends every frame when nobody is watching. With **Preload stream** on, it stays open. LED Gradient is unchanged ([#131](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/131))
+- **Basque** translation added ([#145](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/145))
+- **French** and **Spanish** completed ([#142](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/142), [#143](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/143)), and Dutch names for the LED cameras ([#144](https://github.com/Shaffer-Softworks/hyperhdr-ha/pull/144))
+  
 # Integration v1.3.4
 
 Startup reliability and quieter logs:
