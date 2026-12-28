@@ -3,41 +3,43 @@
         "abort": {
             "already_configured": "O serviço já está configurado",
             "already_in_progress": "O processo de configuração já está a decorrer",
-            "auth_new_token_not_granted_error": "Newly created token was not approved on HyperHDR UI",
-            "auth_new_token_not_work_error": "Failed to authenticate using newly created token",
+            "auth_new_token_not_granted_error": "O token acabado de criar não foi aprovado na interface do HyperHDR",
+            "auth_new_token_not_work_error": "Falha na autenticação com o token acabado de criar",
             "auth_required_error": "Failed to determine if authorization is required",
             "cannot_connect": "Falha na ligação",
-            "no_id": "The HyperHDR Ambilight instance did not report its id",
-            "reauth_successful": "Re-authentication was successful"
+            "no_id": "A instância HyperHDR Ambilight não indicou o seu ID",
+            "reauth_successful": "A nova autenticação foi bem-sucedida"
         },
         "error": {
             "cannot_connect": "Falha na ligação",
-            "invalid_access_token": "Token de acesso inválido"
+            "invalid_access_token": "Token de acesso inválido",
+            "admin_password_too_short": "A palavra-passe de administrador tem de ter pelo menos 8 caracteres (requisito do HyperHDR)"
         },
         "step": {
             "auth": {
                 "data": {
-                    "create_token": "Automatically create new token",
-                    "token": "Or provide pre-existing token"
+                    "create_token": "Criar automaticamente um novo token",
+                    "token": "Ou indique um token existente"
                 },
-                "description": "Configure authorization to your HyperHDR Ambilight server"
+                "description": "Configure a autorização para o seu servidor HyperHDR Ambilight"
             },
             "confirm": {
-                "description": "Do you want to add this HyperHDR Ambilight to Home Assistant?\n\n**Host:** {host}\n**Port:** {port}\n**ID**: {id}",
-                "title": "Confirm addition of HyperHDR Ambilight service"
+                "description": "Pretende adicionar este HyperHDR Ambilight ao Home Assistant?\n\n**Servidor:** {host}\n**Porta:** {port}\n**ID**: {id}",
+                "title": "Confirmar a adição do serviço HyperHDR Ambilight"
             },
             "create_token": {
-                "description": "Choose **Submit** below to request a new authentication token. You will be redirected to the HyperHDR UI to approve the request. Please verify the shown id is \"{auth_id}\"",
-                "title": "Automatically create new authentication token"
+                "description": "Escolha **Submeter** abaixo para pedir um novo token de autenticação. Será redirecionado para a interface do HyperHDR para aprovar o pedido. Confirme que o ID mostrado é \"{auth_id}\"",
+                "title": "Criar automaticamente um novo token de autenticação"
             },
             "create_token_external": {
-                "title": "Accept new token in HyperHDR UI"
+                "title": "Aceitar o novo token na interface do HyperHDR"
             },
             "user": {
                 "data": {
                     "host": "Servidor",
                     "port": "Porta",
-                    "port_ws": "Porta WebSocket (para streaming LED)"
+                    "port_ws": "Porta WebSocket (para streaming LED)",
+                    "admin_password": "Palavra-passe de administrador (opcional, para autenticação de streams e configuração da suavização)"
                 }
             }
         }
@@ -47,8 +49,11 @@
             "init": {
                 "data": {
                     "effect_show_list": "HyperHDR effects to show",
-                    "priority": "HyperHDR priority to use for colors and effects",
+                    "priority": "Prioridade do HyperHDR a usar para cores e efeitos",
+                    "clear_priority_on_turn_off": "Limpar a prioridade quando a luz principal se desliga",
+                    "keep_realtime_on_turn_off": "Manter o WLED em modo de tempo real quando desligado (preto em repouso)",
                     "port_ws": "Porta WebSocket (para streaming LED)",
+                    "admin_password": "Palavra-passe de administrador (para streams de LED e configuração da suavização)",
                     "host": "Servidor",
                     "port": "Porta"
                 }
@@ -56,8 +61,9 @@
         },
         "error": {
             "cannot_connect": "Falha na ligação",
-            "no_id": "The HyperHDR Ambilight instance did not report its id",
-            "wrong_device": "Este endereço é um servidor HyperHDR diferente. Remova esta entrada e adicione a nova separadamente."
+            "no_id": "A instância HyperHDR Ambilight não indicou o seu ID",
+            "wrong_device": "Este endereço é um servidor HyperHDR diferente. Remova esta entrada e adicione a nova separadamente.",
+            "admin_password_too_short": "A palavra-passe de administrador tem de ter pelo menos 8 caracteres (requisito do HyperHDR)"
         }
     },
     "entity": {
@@ -88,6 +94,12 @@
             },
             "hdr_tone_mapping": {
                 "name": "Mapeamento de tom HDR"
+            },
+            "smoothing_anti_flicker": {
+                "name": "Filtro anticintilação"
+            },
+            "smoothing_continuous_output": {
+                "name": "Saída contínua"
             }
         },
         "number": {
@@ -100,11 +112,26 @@
             "smoothing_update_freq": {
                 "name": "Frequência de atualização da suavização"
             },
+            "smoothing_factor": {
+                "name": "Fator de suavização"
+            },
+            "smoothing_stiffness": {
+                "name": "Rigidez da suavização"
+            },
+            "smoothing_damping": {
+                "name": "Amortecimento da suavização"
+            },
+            "smoothing_y_limit": {
+                "name": "Limite Y da suavização"
+            },
             "hdr_tone_mapping": {
                 "name": "Mapeamento de tom HDR"
             }
         },
         "select": {
+            "hdr_tone_mapping": {
+                "name": "Modo de mapeamento de tons HDR"
+            },
             "smoothing_type": {
                 "name": "Tipo de suavização"
             }
@@ -115,6 +142,47 @@
             },
             "average_color": {
                 "name": "Cor média"
+            },
+            "build": {
+                "name": "Build"
+            },
+            "version": {
+                "name": "Versão"
+            },
+            "cpu_hardware": {
+                "name": "Hardware da CPU"
+            },
+            "cpu_model_name": {
+                "name": "Nome do modelo da CPU"
+            },
+            "cpu_model_type": {
+                "name": "Tipo de modelo da CPU"
+            },
+            "cpu_revision": {
+                "name": "Revisão da CPU"
+            },
+            "kernel_type": {
+                "name": "Tipo de kernel"
+            },
+            "hostname": {
+                "name": "Nome do anfitrião"
+            },
+            "platform": {
+                "name": "Plataforma"
+            },
+            "architecture": {
+                "name": "Arquitetura"
+            },
+            "operating_system": {
+                "name": "Sistema operativo"
+            },
+            "kernel_version": {
+                "name": "Versão do kernel"
+            }
+        },
+        "button": {
+            "clear_priority": {
+                "name": "Limpar prioridade"
             }
         },
         "light": {
@@ -123,6 +191,14 @@
             },
             "hyperhdr_priority_light": {
                 "name": "Luz prioritária"
+            }
+        },
+        "camera": {
+            "led_colors": {
+                "name": "Cores dos LED"
+            },
+            "led_gradient": {
+                "name": "Gradiente dos LED"
             }
         }
     }
