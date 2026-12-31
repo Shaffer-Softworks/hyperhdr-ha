@@ -30,15 +30,15 @@ In `HyperHDRBaseLight.async_turn_on`, brightness and color are separate paths:
 
 After resolving kwargs, before API calls:
 
-- `ATTR_HS_COLOR` → store full-brightness `_rgb_color`.
-- `ATTR_BRIGHTNESS` → store `_brightness` immediately.
+- `HS_COLOR` → store full-brightness `_rgb_color`.
+- `BRIGHTNESS` → store `_brightness` immediately.
 
 Prevents brightness-only slider changes from scaling an already-dim stored color.
 
 ### 3. Solid color send path
 
 - Compute `effective_brightness` from kwargs or `_brightness`.
-- If no new `ATTR_HS_COLOR`, unscale `rgb_color` using `stored_brightness` (brightness before optimistic update).
+- If no new `HS_COLOR`, unscale `rgb_color` using `stored_brightness` (brightness before optimistic update).
 - Send `_scale_rgb_to_brightness(base_rgb, effective_brightness)` via `async_send_set_color`.
 - Still send adjustment (so switching Solid → effect keeps global brightness in sync).
 

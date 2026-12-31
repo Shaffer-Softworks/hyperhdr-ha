@@ -10,14 +10,12 @@ from typing import Any
 from hyperhdr import client, const
 
 from homeassistant.components.light import (
-    ATTR_BRIGHTNESS,
-    ATTR_EFFECT,
-    ATTR_HS_COLOR,
     ColorMode,
     LightEntity,
     LightEntityDescription,
     LightEntityFeature,
 )
+from homeassistant.components import light as light_component_const
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -50,6 +48,15 @@ from .const import (
     TYPE_HYPERHDR_LIGHT,
     TYPE_HYPERHDR_PRIORITY_LIGHT,
 )
+
+if hasattr(light_component_const, "LightServiceArgument"):
+    BRIGHTNESS = light_component_const.LightServiceArgument.BRIGHTNESS
+    EFFECT = light_component_const.LightServiceArgument.EFFECT
+    HS_COLOR = light_component_const.LightServiceArgument.HS_COLOR
+else:
+    BRIGHTNESS = light_component_const.ATTR_BRIGHTNESS
+    EFFECT = light_component_const.ATTR_EFFECT
+    HS_COLOR = light_component_const.ATTR_HS_COLOR
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -292,24 +299,24 @@ class HyperHDRBaseLight(LightEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on the light."""
         # == Get key parameters ==
-        if ATTR_EFFECT not in kwargs and ATTR_HS_COLOR in kwargs:
+        if EFFECT not in kwargs and HS_COLOR in kwargs:
             effect = KEY_EFFECT_SOLID
         else:
-            effect = kwargs.get(ATTR_EFFECT, self._effect)
+            effect = kwargs.get(EFFECT, self._effect)
         rgb_color: Sequence[int]
-        if ATTR_HS_COLOR in kwargs:
-            rgb_color = color_util.color_hs_to_RGB(*kwargs[ATTR_HS_COLOR])
+        if HS_COLOR in kwargs:
+            rgb_color = color_util.color_hs_to_RGB(*kwargs[HS_COLOR])
         else:
             rgb_color = self._rgb_color
 
-        if ATTR_HS_COLOR in kwargs:
+        if HS_COLOR in kwargs:
             self._set_internal_state(rgb_color=rgb_color)
-        if ATTR_BRIGHTNESS in kwargs:
-            self._set_internal_state(brightness=kwargs[ATTR_BRIGHTNESS])
+        if BRIGHTNESS in kwargs:
+            self._set_internal_state(brightness=kwargs[BRIGHTNESS])
 
         # == Set brightness ==
-        if ATTR_BRIGHTNESS in kwargs:
-            brightness = kwargs[ATTR_BRIGHTNESS]
+        if BRIGHTNESS in kwargs:
+            brightness = kwargs[BRIGHTNESS]
             brightness_pct = int(round((float(brightness) * 100) / 255))
             luminance_gain = round(float(brightness) / 255, 3)
 
@@ -410,7 +417,7 @@ class HyperHDRBaseLight(LightEntity):
         # == Set a color
         else:
             effective_brightness = (
-                kwargs[ATTR_BRIGHTNESS] if ATTR_BRIGHTNESS in kwargs else self._brightness
+                kwargs[BRIGHTNESS] if BRIGHTNESS in kwargs else self._brightness
             )
             send_color = self._scale_rgb_to_brightness(rgb_color, effective_brightness)
             if not await self._client.async_send_set_color(
